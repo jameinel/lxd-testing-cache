@@ -134,3 +134,42 @@ safe to overwrite.
   inherits, and whether multi-region client cloud definitions can be updated
   without losing their default-region order.
 - Improve status reporting of pending controller and model changes.
+- Investigate the reported concurrent-request problems with apt-cacher-ng and
+  evaluate whether squid-deb-proxy is a better HTTP cache for this workload.
+
+### squid-deb-proxy trial
+
+On December 9, 2026, a temporary Ubuntu 24.04 LXD container ran
+`squid-deb-proxy` 0.8.15+nmu1ubuntu4 with Squid 6.14, alongside the existing
+apt-cacher-ng container. No host or Juju proxy settings were changed.
+
+The test issued simultaneous HTTP downloads from the host, checking each
+response against the package size and SHA-256 from Ubuntu's package metadata.
+Times are wall-clock times for the entire batch:
+
+| Workload | squid-deb-proxy first / repeat | apt-cacher-ng first / repeat |
+|----------|-------------------------------|------------------------------|
+| Eight requests for one 27.5 MB `libllvm18` package | 5.64 s / 2.52 s | 1.93 s / 0.03 s |
+| Twelve requests for three different packages, four each | 2.25 s / 0.13 s | 0.88 s / 0.03 s |
+
+Every response had the expected size and checksum. Squid's access log showed
+eight direct misses on the first `libllvm18` batch and cache hits on the repeat.
+An `apt-get update` through Squid also succeeded. The reported concurrency
+problem did not reproduce in these tests.
+
+These are limited observations, not a controlled benchmark: Squid started with
+a fresh cache, while the existing apt-cacher-ng cache's initial contents were
+unknown. The tests did not reproduce the original workload or determine its
+failure mode.
+
+The packaged Squid configuration listens on port 8000, allows private-network
+clients, limits destinations to listed mirrors, uses a 40 GB disk cache limit,
+and allows objects up to 512 MB. A request to an unlisted HTTP domain returned
+403. The separate stock Squid service and Avahi discovery were disabled in the
+trial container; the trial proxy itself remained available.
+
+For a future evaluation, capture the failing requests and errors, reproduce
+the actual concurrent workload against both proxies with controlled cold and
+warm caches, and compare correctness, upstream requests, and timings. Also
+check mirror allowlists, repository metadata freshness, and the effect of
+Squid's optional collapsed forwarding before deciding whether to switch.
