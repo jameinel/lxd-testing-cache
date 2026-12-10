@@ -72,6 +72,11 @@ existing image sources require manual intervention. LXD's auto-update interval
 must be enabled for subsequent automatic updates; a source can still publish
 an expired image. Existing instances are not updated.
 
+Images with the LXD property `label=fresh` are skipped with a warning, so a
+locally upgraded image is not replaced by `images refresh`. Update or replace
+these images manually. The label does not disable LXD auto-update if an image
+has an update source.
+
 Other commands use resource/action names: `snap register`, `upgrade skip`, and
 `upgrade restore`. The previous standalone `enable`, `disable`, `destroy`,
 `apply`, and hyphenated commands have been removed.

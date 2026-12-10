@@ -256,6 +256,28 @@ class ImageRefreshTests(unittest.TestCase):
             unittest.mock.call("lxc", "image", "refresh", "local:old"),
         ])
 
+    def test_fresh_image_is_skipped_and_other_images_are_refreshed(self):
+        fresh = self.image("custom", "juju/ubuntu@22.04/amd64",
+                           properties={"label": "fresh"})
+        other = self.image("other", "juju/ubuntu@24.04/amd64",
+                           update_source={"alias": "24.04"}, auto_update=True)
+        stderr = io.StringIO()
+        with patch.object(cache, "image_list", return_value=[fresh, other]), \
+             patch.object(cache, "run") as run, redirect_stderr(stderr):
+            cache.cmd_refresh_images(None)
+        self.assertIn("skipping juju/ubuntu@22.04/amd64 (custom)", stderr.getvalue())
+        self.assertIn("update it manually", stderr.getvalue())
+        run.assert_called_once_with("lxc", "image", "refresh", "local:other")
+
+    def test_fresh_sourced_image_is_not_refreshed(self):
+        fresh = self.image("custom", "juju/ubuntu@22.04/amd64",
+                           properties={"label": "fresh"},
+                           update_source={"alias": "22.04"}, auto_update=False)
+        with patch.object(cache, "image_list", return_value=[fresh]), \
+             patch.object(cache, "run") as run, redirect_stderr(io.StringIO()):
+            cache.cmd_refresh_images(None)
+        run.assert_not_called()
+
     def test_source_less_image_uses_version_and_architecture(self):
         alias = "juju/ubuntu@24.04/arm64"
         old = self.image("old", alias)

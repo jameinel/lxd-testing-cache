@@ -55,6 +55,7 @@ EPILOG = textwrap.dedent(
       'images refresh' refreshes sourced Juju images and repairs source-less
       Ubuntu images using their Juju alias. Repair may delete and re-import an
       image; it preserves its aliases and backs it up before deletion.
+      Images labeled 'fresh' are skipped with a warning and need manual updates.
 
     charmcraft:
       Charmcraft builds in its own LXD containers and ignores Juju settings.
@@ -961,6 +962,10 @@ def cmd_refresh_images(a):
         if image is None:
             sys.exit(f"error: image alias {alias!r} disappeared")
         fp = image["fingerprint"]
+        if (image.get("properties") or {}).get("label") == "fresh":
+            print(f"warning: skipping {alias} ({fp}): image is labeled fresh; "
+                  "update it manually", file=sys.stderr)
+            continue
         if image.get("update_source") and not image.get("cached"):
             if not image.get("auto_update"):
                 patch_image(fp, {"auto_update": True})
